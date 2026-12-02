@@ -52,13 +52,21 @@ const CAN = (() => {
   const presets = {
     dmMit: { name: '达妙 MIT · 握手回包', tx: frame(1000), rx: frame(1000), rxMode: 'handshake' },
     gm6020: { name: 'DJI GM6020 · 固定频率回包', tx: frame(1000), rx: frame(1000) },
-    m3508: { name: 'DJI 3508 · 一拖四 / 固定频率回包', tx: frame(1000, 1), rx: frame(1000, 4) },
+    // One 1 kHz command frame controls four motors; each motor returns its
+    // own 1 kHz feedback frame, so RX contributes four frames per cycle.
+    m3508: {
+      name: 'DJI 3508 · TX一拖四 / RX电机数可选',
+      tx: frame(1000, 1),
+      rx: frame(1000, 4),
+      rxCountOptions: [0, 1, 2, 3, 4],
+      txCountFixed: 1
+    },
     lk: { name: 'LK 电机 · 握手回包', tx: frame(1000), rx: frame(1000), rxMode: 'handshake' },
     fdBoard: { name: 'CAN FD 节点 · 16 B', tx: frame(1000, 1, 16), rx: frame(1000, 1, 16) },
     custom: { name: '自定义设备', tx: frame(), rx: frame() }
   };
   const uid = () => globalThis.crypto?.randomUUID?.() || `can-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const clonePreset = (key, busId, name = presets[key].name) => ({ id: uid(), busId, name, rxMode: presets[key].rxMode || 'fixed', tx: { ...presets[key].tx }, rx: { ...presets[key].rx } });
+  const clonePreset = (key, busId, name = presets[key].name) => ({ id: uid(), busId, name, rxMode: presets[key].rxMode || 'fixed', rxCountOptions: presets[key].rxCountOptions ? [...presets[key].rxCountOptions] : undefined, txCountFixed: presets[key].txCountFixed, tx: { ...presets[key].tx }, rx: { ...presets[key].rx } });
   const defaultState = () => {
     const buses = [
       { id: 'can1', name: 'CAN1', mode: 'classic', nominal: 1, data: 2 },

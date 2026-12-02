@@ -41,7 +41,11 @@ const frameFields = (device, direction, label) => {
   const handshake = direction === 'rx' && device.rxMode === 'handshake';
   const frequency = handshake ? device.tx.hz : frame.hz;
   const base = `data-kind="device" data-id="${escapeHtml(device.id)}" data-side="${direction}"`;
-  return `<div class="frame-row"><span class="direction ${direction}">${label}</span><label>频率 Hz<input type="number" min="0" step="1" ${base} data-field="hz" value="${escapeHtml(frequency)}" ${handshake ? 'disabled title="握手回包频率跟随 TX 请求频率"' : ''}></label><label>每次帧数<input type="number" min="0" step="1" ${base} data-field="count" value="${escapeHtml(frame.count)}"></label><label>数据字节<input type="number" min="0" max="64" step="1" ${base} data-field="bytes" value="${escapeHtml(frame.bytes)}"></label><label>ID 长度<select ${base} data-field="id"><option value="standard"${selected(frame.id, 'standard')}>标准 11 位</option><option value="extended"${selected(frame.id, 'extended')}>扩展 29 位</option></select></label></div>${handshake ? '<div class="rate-hint">握手回包：每次 TX 请求计入对应 RX 响应，RX 频率跟随 TX。</div>' : ''}`;
+  const countField = direction === 'rx' && Array.isArray(device.rxCountOptions)
+    ? `<select ${base} data-field="count" aria-label="RX 回包电机数" data-numeric="true">${device.rxCountOptions.map(count => `<option value="${count}"${selected(Number(frame.count), count)}>${count} 台</option>`).join('')}</select>`
+    : `<input type="number" min="0" step="1" ${base} data-field="count" value="${escapeHtml(frame.count)}"${direction === 'tx' && Number.isInteger(device.txCountFixed) ? ` disabled title="该预设固定为每次 ${device.txCountFixed} 帧"` : ''}>`;
+  const countLabel = direction === 'rx' && Array.isArray(device.rxCountOptions) ? '回包电机数' : '每次帧数';
+  return `<div class="frame-row"><span class="direction ${direction}">${label}</span><label>频率 Hz<input type="number" min="0" step="1" ${base} data-field="hz" value="${escapeHtml(frequency)}" ${handshake ? 'disabled title="握手回包频率跟随 TX 请求频率"' : ''}></label><label>${countLabel}${countField}</label><label>数据字节<input type="number" min="0" max="64" step="1" ${base} data-field="bytes" value="${escapeHtml(frame.bytes)}"></label><label>ID 长度<select ${base} data-field="id"><option value="standard"${selected(frame.id, 'standard')}>标准 11 位</option><option value="extended"${selected(frame.id, 'extended')}>扩展 29 位</option></select></label></div>${handshake ? '<div class="rate-hint">握手回包：每次 TX 请求计入对应 RX 响应，RX 频率跟随 TX。</div>' : ''}`;
 };
 
 const renderDevice = device => {
@@ -95,7 +99,7 @@ const updateField = input => {
   const target = kind === 'bus' ? state.buses.find(bus => bus.id === id) : state.devices.find(device => device.id === id);
   if (!target) return;
   const holder = side ? target[side] : target;
-  holder[field] = input.type === 'number' ? (input.value === '' ? '' : Number(input.value)) : input.value;
+  holder[field] = input.type === 'number' || input.dataset.numeric === 'true' ? (input.value === '' ? '' : Number(input.value)) : input.value;
   save();
 };
 
